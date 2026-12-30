@@ -69,6 +69,7 @@ def main(path):
 
     data = {
         "names": " ".join(r["subreddit"] for r in rows),
+        "connections": [int(r["connections"]) for r in rows],
         "size": [int(float(r["map_size"])) for r in rows],
         # Kept in the CSV's order; the site uses it as one part of its ranking.
         "related": [[index[s] for s in r["related"] if s in index and s != r["subreddit"]] for r in rows],

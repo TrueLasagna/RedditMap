@@ -38,6 +38,46 @@ function rank(seed) {
   return [...mine].map((i) => [i, score(i)]).sort((a, b) => b[1] - a[1]).map(([i]) => i);
 }
 
+/* ---------- details list ---------- */
+
+const info = $("info");
+const wide = () => innerWidth >= 1000;
+let listed = wide(); // open by default only where it leaves the bubbles room
+const gutter = () => (listed && wide() ? 358 : 0);
+
+function describe(seed, related) {
+  const links = (i) => new Set([...D.related[i], ...D.incoming[i]]);
+  const mine = links(seed);
+  $("who").textContent = `r/${D.names[seed]}`;
+  $("links").textContent = D.connections[seed];
+  const top = (D.size.filter((s) => s >= D.size[seed]).length / D.size.length) * 100;
+  $("size").textContent = D.size[seed] <= 1 ? "Smallest group" : `Top ${top < 1 ? Math.max(0.1, top).toFixed(1) : Math.round(top)}%`;
+  $("rows").textContent = "";
+  for (const i of related) {
+    const tr = document.createElement("tr"), pick = document.createElement("button");
+    pick.type = "button"; pick.textContent = `r/${D.names[i]}`; pick.onclick = () => go(i);
+    const shared = [...links(i)].filter((k) => mine.has(k)).length;
+    for (const v of [pick, shared, D.connections[i]]) { const td = document.createElement("td"); td.append(v); tr.append(td); }
+    const line = lines.find((l) => l[2] && l[1].i === i)?.[3];
+    tr.onpointerenter = () => line?.classList.add("lit");
+    tr.onpointerleave = () => line?.classList.remove("lit");
+    $("rows").append(tr);
+  }
+  info.scrollTop = 0;
+}
+function setList(on) {
+  listed = on;
+  info.hidden = !on;
+  $("toggle").hidden = on && wide();
+  $("toggle").setAttribute("aria-expanded", on);
+  view.classList.toggle("listed", on);
+}
+for (const [id, on] of [["toggle", true], ["shut", false]]) $(id).onclick = () => {
+  setList(on);
+  if (wide()) show(current, false);
+  $(on ? "shut" : "toggle").focus();
+};
+
 function choose(seed, small) {
   const most = small ? 11 : 15;
   const related = rank(seed).slice(0, most);
@@ -111,7 +151,7 @@ function layout(seed, W, H) {
     seen.add(key); lines.push([a, b, false]);
   }
   for (const i of related) lines.push([at.get(seed), at.get(i), true]);
-  return { nodes, lines };
+  return { nodes, lines, related };
 }
 
 /* ---------- drawing ---------- */
@@ -121,7 +161,7 @@ const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); 
 let current = -1, nodes = [], lines = [], frame = 0;
 const cam = { x: 0, y: 0, s: 1 };
 let W = innerWidth, H = innerHeight;
-const middle = () => [W / 2, H / 2 + 4];
+const middle = () => [(W - gutter()) / 2, H / 2 + 4];
 
 function paint() {
   const [mx, my] = middle(), grow = Math.max(0.4, Math.min(1.8, Math.sqrt(cam.s)));
@@ -141,7 +181,7 @@ function show(seed, animate = true) {
   const before = new Map(nodes.map((n) => [n.i, n]));
   // Everything grows out of the picked bubble, wherever it was on screen.
   const origin = before.get(seed) || { px: 0, py: 0 };
-  const next = layout(seed, W, H);
+  const next = layout(seed, W - gutter(), H);
   nodes = next.nodes; lines = next.lines;
   $("lines").textContent = ""; $("dots").textContent = "";
   for (const line of lines) {
@@ -164,6 +204,7 @@ function show(seed, animate = true) {
     n.g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(n.i); } };
     $("dots").append(n.g);
   }
+  describe(seed, next.related);
   const start = performance.now(), from = { ...cam }, order = new Map(nodes.map((n, k) => [n, k]));
   const fresh = current < 0;
   if (fresh) Object.assign(from, { x: 0, y: 0, s: 0.35 });
@@ -200,6 +241,7 @@ function go(i, push = true) {
   $("open").href = `https://www.reddit.com/r/${encodeURIComponent(D.names[i])}/`;
   document.title = `Subreddits like r/${D.names[i]} | RedditMap`;
   if (push) history.pushState(null, "", `?r=${D.names[i]}`);
+  setList(opening ? wide() : listed && wide());
   show(i);
   if (nodes.length === 1) msg.textContent = `No related subreddits are listed for r/${D.names[i]}.`;
 }
@@ -287,7 +329,7 @@ $("ask").onsubmit = async (e) => {
 
 const held = new Map();
 let moved = 0, pinch = 0;
-function zoom(f, x = W / 2, y = H / 2) {
+function zoom(f, x = middle()[0], y = middle()[1]) {
   cancelAnimationFrame(frame); settle();
   const [mx, my] = middle(), s = Math.max(0.35, Math.min(4, cam.s * f));
   cam.x += (x - mx) * (1 / cam.s - 1 / s); cam.y += (y - my) * (1 / cam.s - 1 / s);
@@ -324,7 +366,7 @@ let wait = 0;
 addEventListener("resize", () => {
   clearTimeout(wait);
   // Phone keyboards change only the height; laying out again then would be jarring.
-  wait = setTimeout(() => { if (current >= 0 && document.activeElement !== q) show(current, false); }, 150);
+  wait = setTimeout(() => { if (current >= 0 && document.activeElement !== q) { setList(listed); show(current, false); } }, 150);
 });
 addEventListener("popstate", () => { if (D) route(); });
 ready.then(async () => {

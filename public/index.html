@@ -30,7 +30,21 @@
   <div id="bar">
     <a id="open" target="_blank" rel="noopener">Open on Reddit</a>
     <button id="again" type="button">Start over</button>
+    <button id="toggle" type="button" aria-expanded="false" aria-controls="info">Details</button>
   </div>
+  <section id="info" aria-labelledby="who" hidden>
+    <button id="shut" type="button" aria-label="Close details">×</button>
+    <h1 id="who"></h1>
+    <dl>
+      <div><dt>Connections</dt><dd id="links"></dd></div>
+      <div><dt>Size</dt><dd id="size"></dd></div>
+    </dl>
+    <table>
+      <thead><tr><th scope="col">Most related</th><th scope="col">Shared</th><th scope="col">Connections</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p>Connections are the subreddits it is linked to. Shared is how many of those the two have in common. Size is relative to the other subreddits here, not a member count.</p>
+  </section>
   <div id="zoom">
     <button id="zin" type="button" aria-label="Zoom in">+</button>
     <button id="zout" type="button" aria-label="Zoom out">−</button>
