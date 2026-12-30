@@ -64,6 +64,36 @@ function describe(seed, related) {
     $("rows").append(tr);
   }
   info.scrollTop = 0;
+  count(seed, related);
+}
+
+// Member counts come from Reddit through /api/members. Without them the list keeps showing connections.
+const members = new Map();
+let counting = true;
+async function count(seed, related) {
+  const all = [seed, ...related];
+  const fill = () => {
+    if (current !== seed || !all.some((i) => members.get(i) >= 0)) return;
+    const n = members.get(seed);
+    $("count").hidden = !(n >= 0);
+    if (n >= 0) $("members").textContent = n.toLocaleString("en-US");
+    $("last").textContent = "Members";
+    $("source").hidden = false;
+    const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+    related.forEach((i, k) => { $("rows").children[k].lastChild.textContent = members.get(i) >= 0 ? short.format(members.get(i)) : "–"; });
+  };
+  $("count").hidden = $("source").hidden = true;
+  $("last").textContent = "Connections";
+  const need = all.filter((i) => !members.has(i));
+  if (need.length && counting) try {
+    const res = await fetch(`/api/members?r=${need.map((i) => D.names[i]).join(",")}`);
+    if (res.status === 404 || res.status === 503) counting = false; // not set up here
+    if (res.ok) {
+      const got = (await res.json()).members;
+      for (const i of need) members.set(i, got[D.lower[i]] ?? -1);
+    }
+  } catch (e) { console.warn("Member counts unavailable", e); }
+  fill();
 }
 function setList(on) {
   listed = on;
@@ -204,7 +234,6 @@ function show(seed, animate = true) {
     n.g.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(n.i); } };
     $("dots").append(n.g);
   }
-  describe(seed, next.related);
   const start = performance.now(), from = { ...cam }, order = new Map(nodes.map((n, k) => [n, k]));
   const fresh = current < 0;
   if (fresh) Object.assign(from, { x: 0, y: 0, s: 0.35 });
@@ -224,6 +253,7 @@ function show(seed, animate = true) {
     if (t < 1) frame = requestAnimationFrame(tick);
   };
   current = seed;
+  describe(seed, next.related);
   tick(start);
 }
 
