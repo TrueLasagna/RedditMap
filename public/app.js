@@ -6,7 +6,7 @@ const SEED = 2, RELATED = 1, NEARBY = 0;
 /* ---------- data ---------- */
 
 let D;
-const ready = fetch("/data/subreddits.json").then(async (res) => {
+const ready = fetch("/data/subreddits.json?v=c0b2f8e9fe").then(async (res) => {
   if (!res.ok) throw new Error(`subreddits.json: ${res.status}`);
   const d = await res.json();
   d.names = d.names.split(" ");
@@ -253,8 +253,9 @@ function show(seed, animate = true) {
     if (t < 1) frame = requestAnimationFrame(tick);
   };
   current = seed;
-  describe(seed, next.related);
   tick(start);
+  // After the bubbles are moving, so trouble in the list can never leave the view blank.
+  try { describe(seed, next.related); } catch (e) { console.error(e); setList(false); }
 }
 
 /* ---------- moving between subreddits ---------- */

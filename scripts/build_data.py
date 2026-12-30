@@ -8,6 +8,7 @@ so a community is also dropped when its name is plainly adult or when at least
 half of its related communities are flagged.
 """
 import csv
+import hashlib
 import json
 import re
 import sys
@@ -76,6 +77,13 @@ def main(path):
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    # Browsers keep the data file, so its address changes whenever its contents do.
+    version = hashlib.sha256(OUT.read_bytes()).hexdigest()[:10]
+    for page in ("index.html", "app.js"):
+        file = OUT.parent.parent / page
+        text, n = re.subn(r"subreddits\.json\?v=\w+", f"subreddits.json?v={version}", file.read_text(encoding="utf-8"))
+        assert n == 1, f"expected one data link in {page}, found {n}"
+        file.write_text(text, encoding="utf-8")
     print(f"kept: {len(rows)} communities, {sum(map(len, data['related']))} links, {OUT.stat().st_size / 1e6:.1f} MB")
 
 
