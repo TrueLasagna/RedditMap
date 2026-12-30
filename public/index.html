@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RedditMap: find related subreddits</title>
+<meta name="description" content="Search a subreddit you like and see its closest neighbours on a map of more than 80,000 communities. Combine a few to find what they share.">
+<meta property="og:title" content="RedditMap: find related subreddits">
+<meta property="og:description" content="Start from a subreddit you like and see what sits next to it, on a map of more than 80,000 communities.">
+<meta name="theme-color" content="#8fbccb">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/overpass.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/data/map.json" as="fetch" type="application/json" crossorigin>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="map" aria-label="Map of subreddits">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="ink" aria-hidden="true"></canvas>
+  <div id="tip" hidden></div>
+  <div class="zoom">
+    <button id="zin" type="button" aria-label="Zoom in">+</button>
+    <button id="zout" type="button" aria-label="Zoom out">−</button>
+    <button id="zfit" type="button">Whole map</button>
+  </div>
+  <p id="status" role="status">Loading the map…</p>
+</main>
+
+<aside id="panel" aria-label="Search and results">
+  <header>
+    <a id="home" href="/">RedditMap</a>
+    <button id="random" type="button" disabled>Surprise me</button>
+  </header>
+  <div class="search">
+    <label for="q">Subreddit you like</label>
+    <input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list"
+      placeholder="Try woodworking" autocomplete="off" autocapitalize="off" spellcheck="false" disabled>
+    <div id="hits" role="listbox" aria-label="Matching subreddits" hidden></div>
+  </div>
+  <div id="out"></div>
+  <footer>Independent project, not affiliated with Reddit. 18+ communities are left out.</footer>
+</aside>
+<noscript>RedditMap needs JavaScript to search and draw the map.</noscript>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
