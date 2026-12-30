@@ -36,15 +36,14 @@
     <button id="shut" type="button" aria-label="Close details">×</button>
     <h1 id="who"></h1>
     <dl>
-      <div id="count" hidden><dt>Members</dt><dd id="members"></dd></div>
+      <div><dt id="sizename">Size</dt><dd id="size"></dd></div>
       <div><dt>Connections</dt><dd id="links"></dd></div>
-      <div><dt>Size</dt><dd id="size"></dd></div>
     </dl>
     <table>
-      <thead><tr><th scope="col">Most related</th><th scope="col">Shared</th><th scope="col" id="last">Connections</th></tr></thead>
+      <thead><tr><th scope="col">Most related</th><th scope="col" id="sizes">Size</th><th scope="col">Connections</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
-    <p>Connections are the subreddits it is linked to. Shared is how many of those the two have in common. Size is relative to the other subreddits here, not a member count.<span id="source" hidden> Member counts come from Reddit and can be a day old.</span></p>
+    <p>Connections are how many subreddits it is linked to. <span id="about"></span></p>
   </section>
   <div id="zoom">
     <button id="zin" type="button" aria-label="Zoom in">+</button>

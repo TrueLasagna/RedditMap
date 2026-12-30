@@ -41,7 +41,8 @@ export default async function handler(req, res) {
   if (req.method !== "GET") return send(405, { error: "Use GET" });
   const names = [...new Set(String(req.query.r || "").split(","))];
   if (names.length > MAX || !names.every((n) => NAME.test(n))) return send(400, { error: `Send 1 to ${MAX} subreddit names` });
-  if (!process.env.REDDIT_CLIENT_ID || !process.env.REDDIT_CLIENT_SECRET) return send(503, { error: "Member counts are not set up" });
+  const missing = ["REDDIT_CLIENT_ID", "REDDIT_CLIENT_SECRET"].filter((k) => !process.env[k]);
+  if (missing.length) return send(503, { error: `Member counts are not set up. Missing in Vercel: ${missing.join(", ")}` });
   try {
     // Counts move slowly, so the CDN keeps each answer for a day to stay well inside Reddit's limits.
     send(200, { members: await lookUp(names) }, "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400");

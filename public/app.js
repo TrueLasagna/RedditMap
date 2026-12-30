@@ -46,18 +46,13 @@ let listed = wide(); // open by default only where it leaves the bubbles room
 const gutter = () => (listed && wide() ? 358 : 0);
 
 function describe(seed, related) {
-  const links = (i) => new Set([...D.related[i], ...D.incoming[i]]);
-  const mine = links(seed);
   $("who").textContent = `r/${D.names[seed]}`;
   $("links").textContent = D.connections[seed];
-  const top = (D.size.filter((s) => s >= D.size[seed]).length / D.size.length) * 100;
-  $("size").textContent = D.size[seed] <= 1 ? "Smallest group" : `Top ${top < 1 ? Math.max(0.1, top).toFixed(1) : Math.round(top)}%`;
   $("rows").textContent = "";
   for (const i of related) {
     const tr = document.createElement("tr"), pick = document.createElement("button");
     pick.type = "button"; pick.textContent = `r/${D.names[i]}`; pick.onclick = () => go(i);
-    const shared = [...links(i)].filter((k) => mine.has(k)).length;
-    for (const v of [pick, shared, D.connections[i]]) { const td = document.createElement("td"); td.append(v); tr.append(td); }
+    for (const v of [pick, "", D.connections[i]]) { const td = document.createElement("td"); td.append(v); tr.append(td); }
     const line = lines.find((l) => l[2] && l[1].i === i)?.[3];
     tr.onpointerenter = () => line?.classList.add("lit");
     tr.onpointerleave = () => line?.classList.remove("lit");
@@ -67,33 +62,50 @@ function describe(seed, related) {
   count(seed, related);
 }
 
-// Member counts come from Reddit through /api/members. Without them the list keeps showing connections.
+// Sizes are real member counts when /api/members has them, and otherwise a rank within this list.
 const members = new Map();
 let counting = true;
+const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+let ranks = null; // map size -> "Top 3%"
+function standing(i) {
+  if (!ranks) {
+    const tally = new Map();
+    for (const s of D.size) tally.set(s, (tally.get(s) || 0) + 1);
+    ranks = new Map();
+    let above = 0;
+    for (const s of [...tally.keys()].sort((a, b) => b - a)) {
+      above += tally.get(s);
+      const top = (above / D.size.length) * 100;
+      ranks.set(s, s <= 1 ? "Smallest" : `Top ${top < 1 ? Math.max(0.1, top).toFixed(1) : Math.round(top)}%`);
+    }
+  }
+  return ranks.get(D.size[i]);
+}
+const sizeOf = (i) => (members.get(i) >= 0 ? short.format(members.get(i)) : standing(i));
+
+function fillSizes(seed, related) {
+  const all = [seed, ...related], real = all.some((i) => members.get(i) >= 0);
+  const word = (i) => (members.get(i) >= 0 ? `${sizeOf(i)} members` : real ? "" : sizeOf(i));
+  for (const n of nodes) if (n.sub) n.sub.textContent = word(n.i);
+  $("sizename").textContent = members.get(seed) >= 0 ? "Members" : "Size";
+  $("size").textContent = members.get(seed) >= 0 ? members.get(seed).toLocaleString("en-US") : standing(seed);
+  $("sizes").textContent = real ? "Members" : "Size";
+  $("about").textContent = real ? "Member counts come from Reddit and can be a day old."
+    : "Size is where a subreddit ranks among the ones here: Top 1% is bigger than 99% of them.";
+  related.forEach((i, k) => { $("rows").children[k].children[1].textContent = real && !(members.get(i) >= 0) ? "–" : sizeOf(i); });
+}
 async function count(seed, related) {
-  const all = [seed, ...related];
-  const fill = () => {
-    if (current !== seed || !all.some((i) => members.get(i) >= 0)) return;
-    const n = members.get(seed);
-    $("count").hidden = !(n >= 0);
-    if (n >= 0) $("members").textContent = n.toLocaleString("en-US");
-    $("last").textContent = "Members";
-    $("source").hidden = false;
-    const short = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-    related.forEach((i, k) => { $("rows").children[k].lastChild.textContent = members.get(i) >= 0 ? short.format(members.get(i)) : "–"; });
-  };
-  $("count").hidden = $("source").hidden = true;
-  $("last").textContent = "Connections";
-  const need = all.filter((i) => !members.has(i));
-  if (need.length && counting) try {
+  fillSizes(seed, related);
+  const need = [seed, ...related].filter((i) => !members.has(i));
+  if (!need.length || !counting) return;
+  try {
     const res = await fetch(`/api/members?r=${need.map((i) => D.names[i]).join(",")}`);
     if (res.status === 404 || res.status === 503) counting = false; // not set up here
-    if (res.ok) {
-      const got = (await res.json()).members;
-      for (const i of need) members.set(i, got[D.lower[i]] ?? -1);
-    }
+    if (!res.ok) return;
+    const got = (await res.json()).members;
+    for (const i of need) members.set(i, got[D.lower[i]] ?? -1);
+    if (current === seed) fillSizes(seed, related);
   } catch (e) { console.warn("Member counts unavailable", e); }
-  fill();
 }
 function setList(on) {
   listed = on;
@@ -126,7 +138,8 @@ function choose(seed, small) {
 
 const pen = document.createElement("canvas").getContext("2d");
 const FONT = ["400 12px", "500 15px", "700 23px"];
-const HEIGHT = [15, 19, 28];
+const HEIGHT = [15, 19, 28]; // name line
+const UNDER = [0, 16, 18]; // size line below it
 const radius = (i, kind) => kind === SEED ? 30 : kind === RELATED ? Math.min(30, 11 + D.size[i] * 1.6) : Math.min(16, 4 + D.size[i] * 1.1);
 
 function layout(seed, W, H) {
@@ -136,8 +149,8 @@ function layout(seed, W, H) {
   const add = (i, x, y, want) => {
     const k = kind.get(i), r = radius(i, k);
     pen.font = `${FONT[k]} Outfit, sans-serif`;
-    const w = Math.max(r * 2, pen.measureText(D.names[i]).width) + 12;
-    const n = { i, k, r, x, y, want, w, h: r * 2 + HEIGHT[k] + 10, drop: HEIGHT[k] / 2 };
+    const w = Math.max(r * 2, pen.measureText(D.names[i]).width, k ? 96 : 0) + 12;
+    const n = { i, k, r, x, y, want, w, h: r * 2 + HEIGHT[k] + UNDER[k] + 10, drop: (HEIGHT[k] + UNDER[k]) / 2 };
     nodes.push(n); at.set(i, n);
   };
   add(seed, 0, 0, 0);
@@ -170,7 +183,7 @@ function layout(seed, W, H) {
     for (const a of nodes) if (a.k === RELATED) {
       const mx = Math.max(0, W / 2 - a.w / 2 - 6);
       a.x = Math.max(-mx, Math.min(mx, a.x));
-      a.y = Math.max(-ry + a.r - 10, Math.min(ry - a.r - 10, a.y));
+      a.y = Math.max(-ry + a.r - 10, Math.min(ry - a.r - 18, a.y));
     }
   }
   const lines = [];
@@ -188,6 +201,7 @@ function layout(seed, W, H) {
 
 const NS = "http://www.w3.org/2000/svg";
 const svg = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+let steer = true; // false once the reader takes over the camera mid-move
 let current = -1, nodes = [], lines = [], frame = 0;
 const cam = { x: 0, y: 0, s: 1 };
 let W = innerWidth, H = innerHeight;
@@ -226,6 +240,9 @@ function show(seed, animate = true) {
     const text = svg("text", { y: n.r + HEIGHT[n.k] - 1 });
     text.textContent = name;
     n.g.append(svg("circle", { r: n.r }), text);
+    if (n.k) { n.sub = svg("text", { class: "sub", y: n.r + HEIGHT[n.k] + UNDER[n.k] - 1 }); n.g.append(n.sub); }
+    // Catches clicks between the bubble and its words.
+    n.g.append(svg("rect", { x: -n.w / 2, y: -n.r, width: n.w, height: n.r * 2 + HEIGHT[n.k] + UNDER[n.k] + 4, fill: "transparent" }));
     const own = lines.find((l) => l[2] && l[1] === n)?.[3];
     const light = (on) => own?.classList.toggle("lit", on);
     n.g.onpointerenter = n.g.onfocus = () => light(true);
@@ -237,18 +254,20 @@ function show(seed, animate = true) {
   const start = performance.now(), from = { ...cam }, order = new Map(nodes.map((n, k) => [n, k]));
   const fresh = current < 0;
   if (fresh) Object.assign(from, { x: 0, y: 0, s: 0.35 });
-  const ease = (t) => 1 - (1 - t) ** 3;
+  const grow = (t) => 1 - (1 - t) ** 3, glide = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
+  steer = true;
   const tick = (now) => {
     const ms = animate && !calm.matches ? Math.max(0, now - start) : 1e9;
     for (const n of nodes) {
-      const e = ease(Math.min(1, Math.max(0, ms - Math.min(350, order.get(n) * 14)) / 750));
+      // Bubbles already on screen glide together with the camera; new ones pop out in turn.
+      const e = n.from ? glide(Math.min(1, ms / 1100)) : grow(Math.min(1, Math.max(0, ms - Math.min(350, order.get(n) * 14)) / 750));
       n.px = n.fx + (n.x - n.fx) * e; n.py = n.fy + (n.y - n.fy) * e;
       n.show = n.from + (1 - n.from) * e;
     }
-    const t = Math.min(1, ms / 1100), e = t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-    cam.x = from.x * (1 - e); cam.y = from.y * (1 - e);
+    const t = Math.min(1, ms / 1100), e = glide(t);
+    if (steer) { cam.x = from.x * (1 - e); cam.y = from.y * (1 - e); }
     // Pull back a little, then zoom in on the new neighbourhood.
-    cam.s = from.s + (1 - from.s) * e - (fresh ? 0 : 0.3 * Math.sin(Math.PI * e));
+    if (steer) cam.s = from.s + (1 - from.s) * e - (fresh ? 0 : 0.3 * Math.sin(Math.PI * e));
     paint();
     if (t < 1) frame = requestAnimationFrame(tick);
   };
@@ -361,12 +380,11 @@ $("ask").onsubmit = async (e) => {
 const held = new Map();
 let moved = 0, pinch = 0;
 function zoom(f, x = middle()[0], y = middle()[1]) {
-  cancelAnimationFrame(frame); settle();
+  steer = false;
   const [mx, my] = middle(), s = Math.max(0.35, Math.min(4, cam.s * f));
   cam.x += (x - mx) * (1 / cam.s - 1 / s); cam.y += (y - my) * (1 / cam.s - 1 / s);
   cam.s = s; paint();
 }
-const settle = () => nodes.forEach((n) => { n.px = n.x; n.py = n.y; n.show = 1; });
 web.onpointerdown = (e) => { if (!held.size) moved = 0; held.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
 addEventListener("pointermove", (e) => {
   const old = held.get(e.pointerId);
@@ -375,7 +393,7 @@ addEventListener("pointermove", (e) => {
   const dx = e.clientX - old[0], dy = e.clientY - old[1];
   moved += Math.hypot(dx, dy);
   if (moved < 6) return;
-  cancelAnimationFrame(frame); settle();
+  steer = false;
   cam.x -= dx / cam.s / held.size; cam.y -= dy / cam.s / held.size;
   if (held.size === 2) {
     const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
